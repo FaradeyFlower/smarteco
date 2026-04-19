@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Smart Eco</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+
+:root{
+  --bg:#080C14;
+  --surface:#0F1520;
+  --surface2:#161E2E;
+  --surface3:#1C2640;
+  --border:rgba(255,255,255,0.06);
+  --purple:#6C5CE7;
+  --purple2:#a29bfe;
+  --blue:#0984e3;
+  --green:#00b894;
+  --green2:#55efc4;
+  --red:#d63031;
+  --red2:#ff7675;
+  --yellow:#fdcb6e;
+  --text:#EEF2FF;
+  --text2:#8896B3;
+  --text3:#3D4D6A;
+  --r:20px;
+  --r2:14px;
+  --r3:10px;
+  --gutter:16px;
+}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',system-ui,sans-serif;
+  min-height:100vh;
+  overflow-x:hidden;
+  padding-bottom:32px;
+}
+
+/* ── LOADER ── */
+#loader{
+  position:fixed;inset:0;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:999;gap:16px;transition:opacity .4s;
+}
+#loader.hide{opacity:0;pointer-events:none}
+.spinner{
+  width:40px;height:40px;border:3px solid var(--surface3);
+  border-top-color:var(--purple2);border-radius:50%;
+  animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader-text{color:var(--text2);font-size:14px}
+
+/* ── HERO HEADER ── */
+.hero{
+  position:relative;overflow:hidden;
+  padding:48px var(--gutter) 36px;
+  background:linear-gradient(135deg,#1a0533 0%,#0d1b3e 50%,#001a2e 100%);
+}
+.hero::before{
+  content:'';position:absolute;
+  top:-60px;right:-40px;
+  width:220px;height:220px;
+  background:radial-gradient(circle,rgba(108,92,231,.35) 0%,transparent 70%);
+}
+.hero::after{
+  content:'';position:absolute;
+  bottom:-40px;left:-20px;
+  width:160px;height:160px;
+  background:radial-gradient(circle,rgba(9,132,227,.25) 0%,transparent 70%);
+}
+.hero-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;position:relative;z-index:1}
+.user-info{}
+.greeting{font-size:13px;color:var(--text2);font-weight:500;margin-bottom:2px}
+.user-name{font-size:18px;font-weight:700;letter-spacing:-.3px}
+.hero-icon{
+  width:40px;height:40px;border-radius:50%;
+  background:rgba(255,255,255,0.08);
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;border:1px solid var(--border);
+}
+.balance-label{font-size:13px;color:var(--text2);font-weight:500;margin-bottom:8px;position:relative;z-index:1}
+.balance-amount{
+  font-size:42px;font-weight:800;letter-spacing:-1.5px;
+  background:linear-gradient(135deg,#fff 0%,var(--purple2) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+  position:relative;z-index:1;margin-bottom:20px;
+}
+.balance-chips{display:flex;gap:10px;position:relative;z-index:1}
+.chip{
+  display:flex;align-items:center;gap:6px;
+  padding:7px 12px;border-radius:100px;
+  font-size:12px;font-weight:600;
+}
+.chip-green{background:rgba(0,184,148,.15);color:var(--green2)}
+.chip-red{background:rgba(214,48,49,.15);color:var(--red2)}
+.chip-icon{font-size:10px}
+
+/* ── QUICK STATS ── */
+.section{padding:0 var(--gutter);margin-top:20px}
+.section-title{
+  font-size:13px;font-weight:600;color:var(--text2);
+  text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px;
+}
+.stats-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.stat-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r2);padding:14px 12px;
+}
+.stat-icon{font-size:18px;margin-bottom:8px}
+.stat-label{font-size:11px;color:var(--text2);font-weight:500;margin-bottom:4px;line-height:1.3}
+.stat-value{font-size:15px;font-weight:700;letter-spacing:-.3px}
+.stat-value.green{color:var(--green2)}
+.stat-value.red{color:var(--red2)}
+.stat-value.yellow{color:var(--yellow)}
+
+/* ── CARDS ── */
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--r);padding:18px;
+}
+.card-title{
+  font-size:15px;font-weight:700;margin-bottom:4px;
+}
+.card-sub{font-size:12px;color:var(--text2);margin-bottom:16px}
+
+/* ── CHARTS ── */
+.chart-wrap{position:relative;width:100%}
+.donut-wrap{
+  display:flex;flex-direction:column;align-items:center;gap:16px;
+}
+.donut-container{position:relative;width:180px;height:180px}
+.donut-center{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;pointer-events:none;
+}
+.donut-total-label{font-size:11px;color:var(--text2);font-weight:500}
+.donut-total-value{font-size:18px;font-weight:800;letter-spacing:-.5px}
+
+.legend{width:100%;display:flex;flex-direction:column;gap:8px}
+.legend-item{display:flex;align-items:center;justify-content:space-between}
+.legend-left{display:flex;align-items:center;gap:8px}
+.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.legend-name{font-size:13px;color:var(--text2)}
+.legend-bar-wrap{flex:1;height:3px;background:var(--surface3);border-radius:4px;margin:0 8px;overflow:hidden}
+.legend-bar{height:100%;border-radius:4px;transition:width .8s ease}
+.legend-amount{font-size:13px;font-weight:600;white-space:nowrap}
+
+/* ── TRANSACTIONS ── */
+.tx-list{display:flex;flex-direction:column;gap:2px}
+.tx-item{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 0;border-bottom:1px solid var(--border);
+}
+.tx-item:last-child{border-bottom:none}
+.tx-icon-wrap{
+  width:42px;height:42px;border-radius:var(--r3);
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;flex-shrink:0;
+}
+.tx-icon-income{background:rgba(0,184,148,.12)}
+.tx-icon-expense{background:rgba(214,48,49,.1)}
+.tx-info{flex:1;min-width:0}
+.tx-category{font-size:14px;font-weight:600;text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-date{font-size:11px;color:var(--text2);margin-top:2px}
+.tx-amount{font-size:15px;font-weight:700;white-space:nowrap}
+.tx-amount.income{color:var(--green2)}
+.tx-amount.expense{color:var(--red2)}
+
+.show-more-btn{
+  width:100%;padding:12px;margin-top:10px;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--r2);color:var(--purple2);
+  font-size:13px;font-weight:600;cursor:pointer;
+  transition:background .15s;
+}
+.show-more-btn:active{background:var(--surface3)}
+
+/* ── DEBTORS ── */
+.debt-list{display:flex;flex-direction:column;gap:8px}
+.debt-item{
+  display:flex;align-items:center;gap:12px;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--r2);padding:14px;
+}
+.debt-avatar{
+  width:40px;height:40px;border-radius:50%;
+  background:linear-gradient(135deg,var(--purple),var(--blue));
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;font-weight:800;flex-shrink:0;color:#fff;
+}
+.debt-info{flex:1;min-width:0}
+.debt-name{font-size:14px;font-weight:700}
+.debt-date{font-size:11px;color:var(--text2);margin-top:2px}
+.debt-comment{font-size:11px;color:var(--text3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.debt-amount{font-size:16px;font-weight:800;color:var(--yellow);white-space:nowrap}
+
+.empty-state{
+  text-align:center;padding:24px;color:var(--text2);
+  font-size:13px;
+}
+.empty-icon{font-size:32px;margin-bottom:8px}
+
+/* ── MONTHLY CHART ── */
+.chart-canvas-wrap{position:relative;height:160px;width:100%}
+
+/* ── DIVIDER ── */
+.spacer{height:12px}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(16px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.section{animation:fadeUp .4s ease both}
+.section:nth-child(2){animation-delay:.05s}
+.section:nth-child(3){animation-delay:.1s}
+.section:nth-child(4){animation-delay:.15s}
+.section:nth-child(5){animation-delay:.2s}
+.section:nth-child(6){animation-delay:.25s}
+
+/* ── ERROR ── */
+.error-state{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:48px var(--gutter);text-align:center;gap:12px;
+}
+.error-state .icon{font-size:48px}
+.error-state h3{font-size:18px;font-weight:700}
+.error-state p{font-size:13px;color:var(--text2);line-height:1.6}
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="spinner"></div>
+  <div class="loader-text">Загружаем данные…</div>
+</div>
+
+<div id="app" style="display:none">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-top">
+      <div class="user-info">
+        <div class="greeting">Добро пожаловать 👋</div>
+        <div class="user-name" id="userName">—</div>
+      </div>
+      <div class="hero-icon">💳</div>
+    </div>
+    <div class="balance-label">Текущий баланс</div>
+    <div class="balance-amount" id="balanceAmount">₽ —</div>
+    <div class="balance-chips">
+      <div class="chip chip-green"><span class="chip-icon">↑</span><span id="chipIncome">—</span></div>
+      <div class="chip chip-red"><span class="chip-icon">↓</span><span id="chipExpense">—</span></div>
+    </div>
+  </div>
+
+  <!-- QUICK STATS -->
+  <div class="section" style="margin-top:20px">
+    <div class="section-title">Этот месяц</div>
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-icon">📈</div>
+        <div class="stat-label">Доходы</div>
+        <div class="stat-value green" id="statIncome">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">📉</div>
+        <div class="stat-label">Расходы</div>
+        <div class="stat-value red" id="statExpense">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🤝</div>
+        <div class="stat-label">Должники</div>
+        <div class="stat-value yellow" id="statDebtors">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPENSES BY CATEGORY -->
+  <div class="section" style="margin-top:12px">
+    <div class="card">
+      <div class="card-title">Расходы по категориям</div>
+      <div class="card-sub" id="catMonth">текущий месяц</div>
+      <div class="donut-wrap" id="donutWrap">
+        <div class="empty-state">
+          <div class="empty-icon">📊</div>
+          <div>Нет данных за этот месяц</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MONTHLY TREND -->
+  <div class="section" style="margin-top:12px">
+    <div class="card">
+      <div class="card-title">Доходы и расходы</div>
+      <div class="card-sub">последние 6 месяцев</div>
+      <div class="chart-canvas-wrap">
+        <canvas id="barChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRANSACTIONS -->
+  <div class="section" style="margin-top:12px">
+    <div class="card">
+      <div class="card-title">История операций</div>
+      <div class="card-sub" id="txSub">последние операции</div>
+      <div class="tx-list" id="txList">
+        <div class="empty-state">
+          <div class="empty-icon">📋</div>
+          <div>Операций пока нет</div>
+        </div>
+      </div>
+      <button class="show-more-btn" id="showMoreBtn" style="display:none" onclick="showMore()">
+        Показать ещё
+      </button>
+    </div>
+  </div>
+
+  <!-- DEBTORS -->
+  <div class="section" style="margin-top:12px" id="debtorsSection">
+    <div class="card">
+      <div class="card-title">Должники</div>
+      <div class="card-sub" id="debtSub">активные долги</div>
+      <div class="debt-list" id="debtList">
+        <div class="empty-state">
+          <div class="empty-icon">✅</div>
+          <div>Все долги погашены</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="spacer"></div>
+</div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────
+const API_BASE = window.location.origin;
+
+const CATEGORY_ICONS = {
+  'еда':          '🍕','продукты':'🛒','кафе':'☕','ресторан':'🍽️',
+  'транспорт':    '🚗','такси':'🚕','метро':'🚇','бензин':'⛽',
+  'здоровье':     '💊','аптека':'💊','медицина':'🏥',
+  'одежда':       '👕','обувь':'👟',
+  'развлечения':  '🎮','кино':'🎬','игры':'🎲',
+  'коммуналка':   '💡','интернет':'📡','связь':'📱',
+  'зарплата':     '💼','фриланс':'💻','подарок':'🎁','бонус':'🎉',
+  'накопления':   '🏦','инвестиции':'📈',
+};
+const CHART_COLORS = [
+  '#6C5CE7','#0984e3','#00b894','#e17055','#fdcb6e',
+  '#fd79a8','#a29bfe','#81ecec','#fab1a0','#74b9ff'
+];
+
+const MONTHS_RU = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+
+// ─── STATE ────────────────────────────────────────────────
+let allTxs = [];
+let shownTxs = 10;
+
+// ─── TELEGRAM INIT ────────────────────────────────────────
+const tg = window.Telegram?.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  if (tg.colorScheme === 'light') {
+    document.documentElement.style.setProperty('--bg','#F4F6FA');
+    document.documentElement.style.setProperty('--surface','#FFFFFF');
+    document.documentElement.style.setProperty('--surface2','#F0F3F8');
+    document.documentElement.style.setProperty('--text','#1A1F36');
+    document.documentElement.style.setProperty('--text2','#6B7A99');
+  }
+}
+
+// ─── GET USER ID ─────────────────────────────────────────
+function getUserId() {
+  if (tg?.initDataUnsafe?.user?.id) return tg.initDataUnsafe.user.id;
+  const p = new URLSearchParams(window.location.search);
+  if (p.get('user_id')) return p.get('user_id');
+  return null;
+}
+
+function getUserName() {
+  const u = tg?.initDataUnsafe?.user;
+  if (!u) return 'Пользователь';
+  return u.first_name + (u.last_name ? ' ' + u.last_name : '');
+}
+
+// ─── FORMAT ──────────────────────────────────────────────
+function fmt(n) {
+  return '₽\u202F' + Number(n).toLocaleString('ru-RU', {minimumFractionDigits:0, maximumFractionDigits:0});
+}
+function fmtShort(n) {
+  if (Math.abs(n) >= 1000000) return (n/1000000).toFixed(1)+'М';
+  if (Math.abs(n) >= 1000) return (n/1000).toFixed(0)+'К';
+  return Math.round(n).toString();
+}
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+}
+function monthLabel(ym) {
+  const [y, m] = ym.split('-');
+  return MONTHS_RU[parseInt(m)-1] + ' ' + y.slice(2);
+}
+function catIcon(cat) {
+  cat = (cat||'').toLowerCase();
+  for (const [k,v] of Object.entries(CATEGORY_ICONS)) {
+    if (cat.includes(k)) return v;
+  }
+  return '💳';
+}
+
+// ─── RENDER ──────────────────────────────────────────────
+function renderBalance(data) {
+  document.getElementById('userName').textContent = getUserName();
+  document.getElementById('balanceAmount').textContent = fmt(data.balance);
+  document.getElementById('chipIncome').textContent = fmtShort(data.month_income) + ' ₽';
+  document.getElementById('chipExpense').textContent = fmtShort(data.month_expense) + ' ₽';
+  document.getElementById('statIncome').textContent = fmt(data.month_income);
+  document.getElementById('statExpense').textContent = fmt(data.month_expense);
+
+  const debtTotal = data.debtors.reduce((s,d)=>s+d.amount,0);
+  document.getElementById('statDebtors').textContent = data.debtors.length > 0
+    ? fmt(debtTotal) : '—';
+}
+
+function renderDonut(categories) {
+  const wrap = document.getElementById('donutWrap');
+  if (!categories.length) return;
+
+  const total = categories.reduce((s,c)=>s+c.total,0);
+  const maxPct = Math.max(...categories.map(c=>c.total/total*100));
+
+  wrap.innerHTML = `
+    <div class="donut-container">
+      <canvas id="donutChart"></canvas>
+      <div class="donut-center">
+        <div class="donut-total-label">Итого</div>
+        <div class="donut-total-value">${fmtShort(total)} ₽</div>
+      </div>
+    </div>
+    <div class="legend" id="legend"></div>
+  `;
+
+  new Chart(document.getElementById('donutChart'), {
+    type: 'doughnut',
+    data: {
+      labels: categories.map(c=>c.category),
+      datasets:[{
+        data: categories.map(c=>c.total),
+        backgroundColor: CHART_COLORS.slice(0, categories.length),
+        borderWidth: 0,
+        hoverOffset: 6,
+      }]
+    },
+    options:{
+      cutout:'72%',responsive:true,
+      plugins:{legend:{display:false},tooltip:{
+        callbacks:{label:ctx=>' '+fmt(ctx.raw)+' ('+((ctx.raw/total*100).toFixed(1))+'%)'}
+      }}
+    }
+  });
+
+  const legend = document.getElementById('legend');
+  categories.slice(0,7).forEach((c,i)=>{
+    const pct = c.total/total*100;
+    const el = document.createElement('div');
+    el.className = 'legend-item';
+    el.innerHTML = `
+      <div class="legend-left">
+        <div class="legend-dot" style="background:${CHART_COLORS[i]}"></div>
+        <div class="legend-name">${catIcon(c.category)} ${c.category}</div>
+      </div>
+      <div class="legend-bar-wrap">
+        <div class="legend-bar" style="background:${CHART_COLORS[i]};width:${pct/maxPct*100}%"></div>
+      </div>
+      <div class="legend-amount">${fmt(c.total)}</div>
+    `;
+    legend.appendChild(el);
+  });
+}
+
+function renderBarChart(data) {
+  const labels = data.monthly_labels.map(monthLabel);
+  new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets:[
+        {
+          label:'Доходы',
+          data: data.monthly_income,
+          backgroundColor:'rgba(0,184,148,0.7)',
+          borderRadius:6,borderSkipped:false,
+        },
+        {
+          label:'Расходы',
+          data: data.monthly_expense,
+          backgroundColor:'rgba(214,48,49,0.65)',
+          borderRadius:6,borderSkipped:false,
+        }
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{
+          labels:{color:'#8896B3',font:{size:11},boxWidth:10,padding:12}
+        },
+        tooltip:{
+          callbacks:{label:ctx=>' '+ctx.dataset.label+': '+fmt(ctx.raw)}
+        }
+      },
+      scales:{
+        x:{
+          grid:{color:'rgba(255,255,255,0.04)'},
+          ticks:{color:'#8896B3',font:{size:10}},
+        },
+        y:{
+          grid:{color:'rgba(255,255,255,0.04)'},
+          ticks:{color:'#8896B3',font:{size:10},callback:v=>fmtShort(v)+'₽'},
+          border:{dash:[4,4]},
+        }
+      }
+    }
+  });
+}
+
+function renderTx(txs, count) {
+  const list = document.getElementById('txList');
+  const items = txs.slice(0, count);
+  if (!items.length) return;
+  list.innerHTML = items.map(t => {
+    const isIncome = t.type === 'income';
+    const sign = isIncome ? '+' : '−';
+    return `
+      <div class="tx-item">
+        <div class="tx-icon-wrap ${isIncome?'tx-icon-income':'tx-icon-expense'}">
+          ${catIcon(t.category)}
+        </div>
+        <div class="tx-info">
+          <div class="tx-category">${t.category || '—'}</div>
+          <div class="tx-date">${fmtDate(t.created_at)}</div>
+        </div>
+        <div class="tx-amount ${isIncome?'income':'expense'}">${sign}${fmt(t.amount)}</div>
+      </div>
+    `;
+  }).join('');
+  document.getElementById('txSub').textContent = `${items.length} из ${txs.length} операций`;
+  document.getElementById('showMoreBtn').style.display = txs.length > count ? 'block' : 'none';
+}
+
+function showMore() {
+  shownTxs += 10;
+  renderTx(allTxs, shownTxs);
+}
+
+function renderDebtors(debtors) {
+  const list = document.getElementById('debtList');
+  const total = debtors.reduce((s,d)=>s+d.amount,0);
+  if (!debtors.length) {
+    document.getElementById('debtSub').textContent = 'все долги погашены';
+    return;
+  }
+  document.getElementById('debtSub').textContent =
+    `${debtors.length} чел. · итого ${fmt(total)}`;
+  list.innerHTML = debtors.map(d => {
+    const initial = (d.name||'?')[0].toUpperCase();
+    return `
+      <div class="debt-item">
+        <div class="debt-avatar">${initial}</div>
+        <div class="debt-info">
+          <div class="debt-name">${d.name}</div>
+          <div class="debt-date">с ${new Date(d.created_at).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})}</div>
+          ${d.comment ? `<div class="debt-comment">${d.comment}</div>` : ''}
+        </div>
+        <div class="debt-amount">${fmt(d.amount)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ─── RENDER ALL ──────────────────────────────────────────
+function renderAll(data) {
+  renderBalance(data);
+  allTxs = data.transactions;
+  renderTx(allTxs, shownTxs);
+  renderDonut(data.categories);
+  if (data.monthly_labels && data.monthly_labels.length) renderBarChart(data);
+  renderDebtors(data.debtors);
+
+  document.getElementById('loader').classList.add('hide');
+  document.getElementById('app').style.display = 'block';
+  setTimeout(() => document.getElementById('loader').remove(), 500);
+}
+
+function showError(msg) {
+  document.getElementById('loader').innerHTML = `
+    <div class="error-state">
+      <div class="icon">😕</div>
+      <h3>Ошибка</h3>
+      <p>${msg}</p>
+    </div>
+  `;
+}
+
+// ─── LOAD DATA ────────────────────────────────────────────
+// Mode 1: data encoded in URL hash (GitHub Pages / static)
+// Mode 2: fetch from API (self-hosted VDS)
+async function loadData() {
+  const hash = window.location.hash.slice(1);
+  if (hash) {
+    try {
+      const json = decodeURIComponent(escape(atob(hash)));
+      renderAll(JSON.parse(json));
+      return;
+    } catch(e) {
+      showError('Не удалось прочитать данные из ссылки. Запроси новую у бота.');
+      return;
+    }
+  }
+
+  // Fallback: API mode
+  const userId = getUserId();
+  if (!userId) {
+    showError('Открой страницу через команду /webapp в боте.');
+    return;
+  }
+  try {
+    const res = await fetch(`${window.location.origin}/api/data?user_id=${userId}`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    renderAll(await res.json());
+  } catch(e) {
+    showError(e.message);
+  }
+}
+
+loadData();
+</script>
+</body>
+</html>
