@@ -616,34 +616,30 @@ function showError(msg) {
 }
 
 // ─── LOAD DATA ────────────────────────────────────────────
-// Mode 1: data encoded in URL hash (GitHub Pages / static)
-// Mode 2: fetch from API (self-hosted VDS)
+function b64urlDecode(str) {
+  // restore URL-safe base64 padding and chars
+  str = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (str.length % 4) str += '=';
+  const bin = atob(str);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
 async function loadData() {
-  const hash = window.location.hash.slice(1);
-  if (hash) {
+  // Mode 1: data in ?d= query param (from bot WebApp button)
+  const param = new URLSearchParams(window.location.search).get('d');
+  if (param) {
     try {
-      const json = decodeURIComponent(escape(atob(hash)));
-      renderAll(JSON.parse(json));
+      renderAll(JSON.parse(b64urlDecode(param)));
       return;
     } catch(e) {
-      showError('Не удалось прочитать данные из ссылки. Запроси новую у бота.');
+      showError('Не удалось прочитать данные из ссылки. Запроси новую у бота (/webapp).');
       return;
     }
   }
 
-  // Fallback: API mode
-  const userId = getUserId();
-  if (!userId) {
-    showError('Открой страницу через команду /webapp в боте.');
-    return;
-  }
-  try {
-    const res = await fetch(`${window.location.origin}/api/data?user_id=${userId}`);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    renderAll(await res.json());
-  } catch(e) {
-    showError(e.message);
-  }
+  showError('Открой страницу через кнопку «📊 Дашборд» в боте.');
 }
 
 loadData();
